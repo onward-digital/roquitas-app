@@ -11,6 +11,10 @@ import {
 
 const $ = (id) => document.getElementById(id);
 
+// Se muestra en el pie de la pantalla principal: así se ve qué código está corriendo
+// de verdad. Subila junto con CACHE en sw.js (roquitas-v5 → v5).
+const VERSION = 'v5';
+
 const LS = { pin: 'roquitas.pin', nombre: 'roquitas.nombre', config: 'roquitas.config' };
 const PERSONAS = ['Mili', 'Diego'];
 const FILTROS = ['Todo', 'Ingresos', 'Egresos'];
@@ -220,7 +224,7 @@ function pintar() {
   if (!estado.pin) return;
   pintarEstado();
   $('mes').textContent = nombreMes(estado.datos ? estado.datos.mes : mesActual());
-  $('quien').textContent = 'Cargando como ' + estado.nombre;
+  $('quien').textContent = `Cargando como ${estado.nombre} · ${VERSION}`;
 
   const t = estado.datos ? estado.datos.totales : {};
   ponerMonto('t-ventas', t.ventas);
@@ -532,21 +536,46 @@ function ponerValor(input, texto) {
   valorPrevio.set(input, texto);
 }
 
+/**
+ * Formato de miles mientras se escribe. Funciona solo con el evento "input":
+ * lee el valor y el cursor del propio campo, sin importar qué tecla se apretó
+ * (los teclados virtuales de iOS y Android no mandan teclas confiables).
+ * "beforeinput" se usa únicamente para borrar sobre un punto de miles.
+ */
 function campoPlata(input, alCambiar = () => {}) {
   const aplicar = (valor, cursor) => {
     const r = formatearEscritura(valor, cursor);
     if (input.value !== r.texto) input.value = r.texto;
-    if (document.activeElement === input) input.setSelectionRange(r.cursor, r.cursor);
+    if (document.activeElement === input) {
+      try { input.setSelectionRange(r.cursor, r.cursor); } catch (err) { /* sin cursor, el valor igual queda bien */ }
+    }
     valorPrevio.set(input, r.texto);
     alCambiar();
   };
 
-  const alEscribir = (e) => {
-    if (e.isComposing) return; // se formatea en compositionend
+  // Borrar un punto de miles no tendría efecto (el formato lo vuelve a poner):
+  // en su lugar se borra el dígito de al lado.
+  input.addEventListener('beforeinput', (e) => {
+    const atras = e.inputType === 'deleteContentBackward';
+    const adelante = e.inputType === 'deleteContentForward';
+    if ((!atras && !adelante) || !e.cancelable) return;
+    const a = input.selectionStart;
+    if (a === null || a !== input.selectionEnd) return;
+    const v = input.value;
+    if (atras && a >= 2 && v[a - 1] === '.') {
+      e.preventDefault();
+      aplicar(v.slice(0, a - 2) + v.slice(a - 1), a - 2);
+    } else if (adelante && v[a] === '.' && a + 1 < v.length) {
+      e.preventDefault();
+      aplicar(v.slice(0, a + 1) + v.slice(a + 2), a);
+    }
+  });
+
+  input.addEventListener('input', (e) => {
     const previo = valorPrevio.get(input) ?? '';
     let valor = input.value;
     let cursor = input.selectionStart ?? valor.length;
-    // Borrar un punto de miles no tendría efecto (vuelve a aparecer): se borra el dígito de al lado.
+    // Por si el navegador no dejó cancelar el borrado en beforeinput y el punto ya se fue.
     const borroUnPunto = valor.length === previo.length - 1 && cursor === input.selectionEnd &&
       previo[cursor] === '.' && previo.slice(0, cursor) + previo.slice(cursor + 1) === valor;
     if (borroUnPunto) {
@@ -558,10 +587,8 @@ function campoPlata(input, alCambiar = () => {}) {
       }
     }
     aplicar(valor, cursor);
-  };
+  });
 
-  input.addEventListener('input', alEscribir);
-  input.addEventListener('compositionend', alEscribir);
   input.addEventListener('focus', () => valorPrevio.set(input, input.value));
 
   // Un monto pegado puede venir con punto decimal ("1234.56"): se interpreta entero.

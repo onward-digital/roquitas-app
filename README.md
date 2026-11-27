@@ -99,7 +99,7 @@ El PIN y el nombre se piden una sola vez por celular. En iPhone se piden de nuev
 
 - **Cambiar el PIN:** editá la propiedad `PIN` del script. La app lo va a pedir de nuevo en cada celular.
 - **Cambiar el script:** después de editar, **Implementar → Administrar implementaciones → lápiz → Versión: Nueva versión → Implementar**. Así la URL no cambia. Si creás una implementación nueva, cambia la URL y hay que actualizar `config.js`.
-- **Cambiar la app:** subí los archivos y aumentá el número de `CACHE` en `sw.js` (`roquitas-v1` → `roquitas-v2`). Los celulares toman la versión nueva la segunda vez que abren la app.
+- **Cambiar la app:** subí los archivos y aumentá el número de `CACHE` en `sw.js` (`roquitas-v1` → `roquitas-v2`) y el de `VERSION` en `app.js` (`v1` → `v2`). Los celulares toman la versión nueva la segunda vez que abren la app. Para saber qué versión está corriendo, mirá el pie de la pantalla principal ("Cargando como Diego · v5").
 - **No escribir a mano** en la tabla de VENTAS ni en Resumen mensual: son calculadas y un valor suelto bloquea las fórmulas.
 
 ## Archivos
