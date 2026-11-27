@@ -23,13 +23,58 @@ export function parsearMonto(texto) {
   } else if (/^\d{1,3}(\.\d{3})+$/.test(t)) {
     t = t.replace(/\./g, '');                        // "4.500" son cuatro mil quinientos
   }
+  t = t.replace(/\.$/, '');                          // "1.500," mientras se escribe la coma
   return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
 }
 
-/** Número para mostrar dentro de un campo editable: 4500 → "4500", 4500.5 → "4500,50". */
+/** "1250000" → "1.250.000" */
+function agruparMiles(digitos) {
+  return digitos.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/** Número para mostrar dentro de un campo editable: 4500 → "4.500", 4500.5 → "4.500,50". */
 export function paraCampo(n) {
-  const v = Number(n) || 0;
-  return Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ',');
+  const v = Math.round(Math.abs(Number(n) || 0) * 100) / 100;
+  const entero = agruparMiles(String(Math.trunc(v)));
+  return Number.isInteger(v) ? entero : entero + ',' + v.toFixed(2).split('.')[1];
+}
+
+/**
+ * Formato argentino de un monto mientras se escribe: "1250000,5" → "1.250.000,5".
+ * - Los puntos de miles los pone la app; un punto escrito a mano se ignora.
+ * - La coma es el decimal: una sola y con 2 decimales como máximo.
+ * - Sin ceros a la izquierda ("05" → "5"); ",5" pasa a "0,5".
+ * Recibe el texto del campo y la posición del cursor en ese texto, y devuelve
+ * { texto, cursor } con el cursor después de los mismos dígitos que antes, así
+ * no salta al final cuando aparece o desaparece un punto.
+ */
+export function formatearEscritura(valor, cursor) {
+  const chars = []; // dígitos y la coma, con marca de si estaban antes del cursor
+  for (let i = 0; i < valor.length; i++) {
+    const c = valor[i];
+    if ((c >= '0' && c <= '9') || (c === ',' && !chars.some((x) => x.c === ','))) {
+      chars.push({ c, antes: i < cursor });
+    }
+  }
+  const iComa = chars.findIndex((x) => x.c === ',');
+  const coma = iComa === -1 ? null : chars[iComa];
+  let entero = iComa === -1 ? chars : chars.slice(0, iComa);
+  const decimales = iComa === -1 ? [] : chars.slice(iComa + 1, iComa + 3);
+
+  while (entero.length > 1 && entero[0].c === '0') entero = entero.slice(1);
+  if (!entero.length && coma) entero = [{ c: '0', antes: coma.antes }];
+
+  const final = entero.concat(coma ? [coma] : [], decimales);
+  let texto = agruparMiles(entero.map((x) => x.c).join(''));
+  if (coma) texto += ',' + decimales.map((x) => x.c).join('');
+
+  // Lo que estaba antes del cursor sigue siendo un prefijo: se cuenta y se ubica.
+  const n = final.filter((x) => x.antes).length;
+  let pos = 0;
+  for (let vistos = 0; pos < texto.length && vistos < n; pos++) {
+    if (texto[pos] !== '.') vistos++;
+  }
+  return { texto, cursor: pos };
 }
 
 const dos = (n) => String(n).padStart(2, '0');

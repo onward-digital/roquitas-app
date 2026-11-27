@@ -5,7 +5,9 @@
 
 import * as api from './api.js';
 import * as cola from './cola.js';
-import { monto, parsearMonto, paraCampo, hoy, mesActual, nombreMes, fechaCorta } from './formato.js';
+import {
+  monto, parsearMonto, paraCampo, formatearEscritura, hoy, mesActual, nombreMes, fechaCorta
+} from './formato.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -21,7 +23,7 @@ const CONFIG_BASE = {
   ],
   categorias: {
     Ingreso: ['Venta minorista', 'Venta mayorista', 'Otro ingreso'],
-    Egreso: ['Materia prima', 'Packaging', 'Gasto', 'Retiro de ahorro', 'Otro egreso']
+    Egreso: ['Materia prima', 'Packaging', 'Gasto', 'Retiro de ahorro', 'Publicidad', 'Otro egreso']
   },
   medios: ['Efectivo', 'Virtual']
 };
@@ -503,7 +505,7 @@ function abrirAnotar() {
   $('f-fecha').value = hoy();
   $('f-cliente').value = '';
   $('f-detalle').value = '';
-  $('f-monto').value = '';
+  ponerValor($('f-monto'), '');
   $('f-error').textContent = '';
   ponerPrecioSugerido();
   pintarForm();
@@ -518,7 +520,68 @@ function precioSugerido() {
 }
 
 function ponerPrecioSugerido() {
-  $('f-precio').value = paraCampo(precioSugerido());
+  ponerValor($('f-precio'), paraCampo(precioSugerido()));
+}
+
+// Campos de plata: separador de miles mientras se escribe ----------------------
+
+const valorPrevio = new WeakMap(); // último texto formateado de cada campo
+
+function ponerValor(input, texto) {
+  input.value = texto;
+  valorPrevio.set(input, texto);
+}
+
+function campoPlata(input, alCambiar = () => {}) {
+  const aplicar = (valor, cursor) => {
+    const r = formatearEscritura(valor, cursor);
+    if (input.value !== r.texto) input.value = r.texto;
+    if (document.activeElement === input) input.setSelectionRange(r.cursor, r.cursor);
+    valorPrevio.set(input, r.texto);
+    alCambiar();
+  };
+
+  const alEscribir = (e) => {
+    if (e.isComposing) return; // se formatea en compositionend
+    const previo = valorPrevio.get(input) ?? '';
+    let valor = input.value;
+    let cursor = input.selectionStart ?? valor.length;
+    // Borrar un punto de miles no tendría efecto (vuelve a aparecer): se borra el dígito de al lado.
+    const borroUnPunto = valor.length === previo.length - 1 && cursor === input.selectionEnd &&
+      previo[cursor] === '.' && previo.slice(0, cursor) + previo.slice(cursor + 1) === valor;
+    if (borroUnPunto) {
+      if (e.inputType === 'deleteContentForward') {
+        valor = valor.slice(0, cursor) + valor.slice(cursor + 1);
+      } else if (cursor > 0) {
+        valor = valor.slice(0, cursor - 1) + valor.slice(cursor);
+        cursor--;
+      }
+    }
+    aplicar(valor, cursor);
+  };
+
+  input.addEventListener('input', alEscribir);
+  input.addEventListener('compositionend', alEscribir);
+  input.addEventListener('focus', () => valorPrevio.set(input, input.value));
+
+  // Un monto pegado puede venir con punto decimal ("1234.56"): se interpreta entero.
+  input.addEventListener('paste', (e) => {
+    const n = parsearMonto(e.clipboardData ? e.clipboardData.getData('text') : '');
+    if (!Number.isFinite(n)) return; // pegado normal; el formateo limpia lo que no sea número
+    e.preventDefault();
+    const pegado = paraCampo(n).replace(/\./g, '');
+    const a = input.selectionStart ?? input.value.length;
+    const b = input.selectionEnd ?? a;
+    aplicar(input.value.slice(0, a) + pegado + input.value.slice(b), a + pegado.length);
+  });
+
+  // Una coma sin decimales al salir del campo no aporta nada.
+  input.addEventListener('blur', () => {
+    if (input.value.endsWith(',')) {
+      ponerValor(input, input.value.slice(0, -1));
+      alCambiar();
+    }
+  });
 }
 
 function pintarForm() {
@@ -570,7 +633,8 @@ $('f-cantidad').addEventListener('input', (e) => {
   pintarTotal();
 });
 $('f-cantidad').addEventListener('blur', () => cambiarCantidad(form.cantidad || 1));
-$('f-precio').addEventListener('input', pintarTotal);
+campoPlata($('f-precio'), pintarTotal);
+campoPlata($('f-monto'));
 
 $('form-mov').addEventListener('submit', (e) => {
   e.preventDefault();

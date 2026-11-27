@@ -29,7 +29,7 @@ const ENCABEZADOS_MOV = [
 
 const CATEGORIAS = {
   Ingreso: ['Venta minorista', 'Venta mayorista', 'Otro ingreso'],
-  Egreso: ['Materia prima', 'Packaging', 'Gasto', 'Retiro de ahorro', 'Otro egreso']
+  Egreso: ['Materia prima', 'Packaging', 'Gasto', 'Retiro de ahorro', 'Publicidad', 'Otro egreso']
 };
 const CAT_MAYORISTA = 'Venta mayorista';
 const CAT_RETIRO = 'Retiro de ahorro';
