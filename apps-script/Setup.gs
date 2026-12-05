@@ -2,9 +2,11 @@
  * Roquitas — preparación de la planilla.
  *
  * setup() se puede correr todas las veces que haga falta:
- *  - nunca borra filas de "Movimientos" ni toca "Costos y Precios";
- *  - no pisa "Config" si ya existe (los precios editados a mano se respetan);
+ *  - nunca borra filas de "Movimientos", "Producción" ni "Pedidos", ni toca "Costos y Precios";
+ *  - no pisa "Config" si ya existe (los precios editados a mano se respetan); solo
+ *    le agrega "Stock desde" si falta, y nunca cambia esa fecha;
  *  - crea "VENTAS (respaldo)" solo si no existe;
+ *  - en "Eliminados" inserta una sola vez la columna O "Pedido ID";
  *  - reescribe únicamente las fórmulas propias de "VENTAS" y "Resumen mensual".
  *
  * Las fórmulas usan ";" como separador y no llevan decimales ni matrices
@@ -23,7 +25,11 @@ function setup() {
   const informe = [];
 
   prepararMovimientos_(ss, informe);
+  prepararTabla_(ss, TABLAS.produccion, informe);
+  prepararTabla_(ss, TABLAS.pedido, informe);
   prepararConfig_(ss, informe);
+  prepararStockDesde_(ss, informe);
+  prepararEliminados_(ss, informe);
   prepararVentas_(ss, informe);
   prepararResumen_(ss, informe);
 
@@ -53,7 +59,6 @@ function diagnostico() {
 // ---------------------------------------------------------------------------
 
 function prepararMovimientos_(ss, informe) {
-  const n = ENCABEZADOS_MOV.length;
   let hoja = ss.getSheetByName(HOJA_MOV);
   if (!hoja) {
     hoja = ss.insertSheet(HOJA_MOV, ss.getNumSheets());
@@ -61,23 +66,7 @@ function prepararMovimientos_(ss, informe) {
   } else {
     informe.push('• La pestaña "' + HOJA_MOV + '" ya existía: no toqué sus filas.');
   }
-  if (hoja.getMaxColumns() < n) {
-    hoja.insertColumnsAfter(hoja.getMaxColumns(), n - hoja.getMaxColumns());
-  }
-
-  // Encabezados: solo se completan los que faltan.
-  const actuales = hoja.getRange(1, 1, 1, n).getValues()[0];
-  for (let i = 0; i < n; i++) {
-    const actual = String(actuales[i]).trim();
-    if (actual === '') {
-      hoja.getRange(1, i + 1).setValue(ENCABEZADOS_MOV[i]);
-    } else if (actual !== ENCABEZADOS_MOV[i]) {
-      informe.push('⚠ "' + HOJA_MOV + '" columna ' + (i + 1) + ': dice "' + actual +
-        '" y esperaba "' + ENCABEZADOS_MOV[i] + '". No lo cambié.');
-    }
-  }
-
-  hoja.getRange(1, 1, 1, n).setFontWeight('bold');
+  completarEncabezados_(hoja, ENCABEZADOS_MOV, informe);
   hoja.setFrozenRows(1);
   // Formatos de columna (no modifican los valores).
   hoja.getRange('B2:B').setNumberFormat(FORMATO_FECHA_HORA);
@@ -85,6 +74,41 @@ function prepararMovimientos_(ss, informe) {
   hoja.getRange('I2:I').setNumberFormat('0');
   hoja.getRange('J2:K').setNumberFormat(FORMATO_PESOS);
   hoja.getRange('N2:N').setNumberFormat(FORMATO_PESOS);
+  hoja.getRange('O2:O').setNumberFormat('@');
+}
+
+/** Producción y Pedidos: se crean si faltan y se completan los encabezados vacíos. */
+function prepararTabla_(ss, t, informe) {
+  let hoja = ss.getSheetByName(t.hoja);
+  if (!hoja) {
+    hoja = ss.insertSheet(t.hoja, ss.getNumSheets());
+    informe.push('✔ Creé la pestaña "' + t.hoja + '".');
+  } else {
+    informe.push('• La pestaña "' + t.hoja + '" ya existía: no toqué sus filas.');
+  }
+  completarEncabezados_(hoja, t.encabezados, informe);
+  hoja.setFrozenRows(1);
+  const filas = Math.max(hoja.getMaxRows() - 1, 1);
+  t.formatos.forEach(function (f) { hoja.getRange(2, f[0], filas, 1).setNumberFormat(f[1]); });
+}
+
+/** Escribe los encabezados que faltan; si uno dice otra cosa, avisa y no lo cambia. */
+function completarEncabezados_(hoja, encabezados, informe) {
+  const n = encabezados.length;
+  if (hoja.getMaxColumns() < n) {
+    hoja.insertColumnsAfter(hoja.getMaxColumns(), n - hoja.getMaxColumns());
+  }
+  const actuales = hoja.getRange(1, 1, 1, n).getValues()[0];
+  for (let i = 0; i < n; i++) {
+    const actual = String(actuales[i]).trim();
+    if (actual === '') {
+      hoja.getRange(1, i + 1).setValue(encabezados[i]);
+    } else if (actual !== encabezados[i]) {
+      informe.push('⚠ "' + hoja.getName() + '" columna ' + (i + 1) + ': dice "' + actual +
+        '" y esperaba "' + encabezados[i] + '". No lo cambié.');
+    }
+  }
+  hoja.getRange(1, 1, 1, n).setFontWeight('bold');
 }
 
 // ---------------------------------------------------------------------------
@@ -93,7 +117,7 @@ function prepararMovimientos_(ss, informe) {
 
 function prepararConfig_(ss, informe) {
   if (ss.getSheetByName(HOJA_CONFIG)) {
-    informe.push('• La pestaña "' + HOJA_CONFIG + '" ya existía: no la toqué.');
+    informe.push('• La pestaña "' + HOJA_CONFIG + '" ya existía: no toqué productos ni precios.');
     return;
   }
   const hoja = ss.insertSheet(HOJA_CONFIG, ss.getNumSheets());
@@ -116,6 +140,58 @@ function prepararConfig_(ss, informe) {
   hoja.getRange('F3').setValue('El costo unitario (D) se guarda en cada venta al momento de cargarla.');
   hoja.getRange('F4').setValue('Si agregás un producto, sumá una fila y volvé a correr setup() para actualizar el Resumen mensual.');
   informe.push('✔ Creé la pestaña "' + HOJA_CONFIG + '" con los precios de referencia.');
+}
+
+/**
+ * "Stock desde" en Config: etiqueta en la columna F (F6 si está libre) y la fecha
+ * a su derecha. Si falta, se crea con la fecha de hoy. Si ya tiene fecha, no se toca.
+ */
+function prepararStockDesde_(ss, informe) {
+  const hoja = ss.getSheetByName(HOJA_CONFIG);
+  if (!hoja) return;
+  const tz = ss.getSpreadsheetTimeZone();
+  let celda = buscarEtiqueta_(hoja, ETIQUETA_STOCK_DESDE);
+  if (!celda) {
+    const vacia = function (f, c) { return String(hoja.getRange(f, c).getValue()).trim() === ''; };
+    let fila = 6;
+    while (!(vacia(fila, 6) && vacia(fila, 7) && vacia(fila + 1, 6))) fila++;
+    hoja.getRange(fila, 6).setValue(ETIQUETA_STOCK_DESDE).setFontWeight('bold');
+    hoja.getRange(fila + 1, 6).setValue('Desde esta fecha, la producción y las ventas cuentan para el stock. ' +
+      'El stock inicial se carga desde la app como una producción con esta fecha.');
+    celda = { fila: fila, col: 6 };
+  }
+  const valor = hoja.getRange(celda.fila, celda.col + 1);
+  if (String(valor.getValue()).trim() !== '') {
+    informe.push('• "' + ETIQUETA_STOCK_DESDE + '" ya tenía fecha en Config: no la toqué.');
+    return;
+  }
+  const hoyTexto = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  valor.setValue(Utilities.parseDate(hoyTexto, tz, 'yyyy-MM-dd')).setNumberFormat(FORMATO_FECHA);
+  informe.push('✔ Puse "' + ETIQUETA_STOCK_DESDE + '" en Config (' + valor.getA1Notation() +
+    ') con la fecha de hoy. Cargá el stock inicial como una producción con esa fecha.');
+}
+
+// ---------------------------------------------------------------------------
+// Eliminados
+// ---------------------------------------------------------------------------
+
+function prepararEliminados_(ss, informe) {
+  const hoja = ss.getSheetByName(HOJA_ELIMINADOS);
+  if (!hoja) return; // aparece sola con el primer movimiento eliminado, ya con la columna nueva
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (migrarEliminados_(hoja)) {
+      informe.push('✔ Inserté la columna O "Pedido ID" en "' + HOJA_ELIMINADOS +
+        '" ("Eliminado el" y "Eliminado por" pasaron a P y Q).');
+    } else if (String(hoja.getRange(1, ENCABEZADOS_MOV.length).getValue()).trim() === 'Pedido ID') {
+      informe.push('• "' + HOJA_ELIMINADOS + '" ya tenía la columna "Pedido ID".');
+    } else {
+      informe.push('⚠ No reconocí la columna O de "' + HOJA_ELIMINADOS + '". No la toqué.');
+    }
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function formulaCosto_(columna) {
@@ -304,14 +380,17 @@ function prepararResumen_(ss, informe) {
     return 'SUMPRODUCT((' + rango('D') + '="Ingreso")*(LEFT(' + rango('E') + ';5)="Venta")*' +
       limite + '*' + rango('I') + '*' + rango('N') + ')';
   };
+  const P = "'" + HOJA_PRODUCCION + "'!";
+  const rangoP = function (col) { return P + col + '2:' + col; };
   const delMes = '(' + rango('C') + '>=m)*(' + rango('C') + '<EDATE(m;1))';
   const hasta = '(' + rango('C') + '<EDATE(m;1))';
 
   const PESOS = FORMATO_PESOS, UNID = '0';
   const cols = [
     { t: 'Mes', fmt: 'mmmm yyyy',
-      f: '=IFNA(SORT(UNIQUE(FILTER(ARRAYFORMULA(EOMONTH(' + rango('C') + ';-1)+1);' +
-         rango('C') + '<>""));1;FALSE);"")' },
+      // Meses con movimientos o con producción.
+      f: '=IFNA(SORT(UNIQUE(LET(f;VSTACK(' + rango('C') + ';' + rangoP('C') + ');' +
+         'FILTER(ARRAYFORMULA(EOMONTH(f;-1)+1);ISNUMBER(f))));1;FALSE);"")' },
     { t: 'Ventas', fmt: PESOS, f: porMes(sumar('K', venta.concat(enMes))) },                    // B
     { t: 'Costo de lo vendido', fmt: PESOS, f: porMes(costoVendido(delMes)) },                  // C
     { t: 'Ganancia', fmt: PESOS, f: fila('B2:B-C2:C') },                                        // D
@@ -345,6 +424,16 @@ function prepararResumen_(ss, informe) {
       const cond = [es('D', 'Ingreso'), es('E', c[1]), es('H', p.nombre), enMes];
       cols.push({ t: p.nombre + ' · ventas ' + c[0], fmt: PESOS, f: porMes(sumar('K', cond)) });
       cols.push({ t: p.nombre + ' · unidades ' + c[0], fmt: UNID, f: porMes(sumar('I', cond)) });
+    });
+  });
+
+  // Unidades producidas (pestaña Producción), por producto.
+  productos.forEach(function (p) {
+    const nombre = '"' + String(p.nombre).replace(/"/g, '""') + '"';
+    cols.push({
+      t: p.nombre + ' · producidas', fmt: UNID,
+      f: porMes('SUMIFS(' + rangoP('E') + ';' + rangoP('D') + ';' + nombre + ';' +
+        rangoP('C') + ';">="&m;' + rangoP('C') + ';"<"&EDATE(m;1))')
     });
   });
 

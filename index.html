@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Roquitas</title>
-  <meta name="description" content="Movimientos de Roquitas">
+  <meta name="description" content="Movimientos, stock y pedidos de Roquitas">
   <meta name="theme-color" content="#0B0A10">
   <meta name="color-scheme" content="dark">
   <link rel="manifest" href="manifest.webmanifest">
@@ -17,6 +17,18 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+
+  <!-- Íconos (se usan con <use href="#i-...">) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9v11a1 1 0 0 0 1 1H10v-6h4v6h3.5a1 1 0 0 0 1-1V9"/></symbol>
+      <symbol id="i-movimientos" viewBox="0 0 24 24"><path d="M7 20V4M3 8l4-4 4 4"/><path d="M17 4v16M13 16l4 4 4-4"/></symbol>
+      <symbol id="i-stock" viewBox="0 0 24 24"><path d="M21 7.5 12 3 3 7.5v9L12 21l9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></symbol>
+      <symbol id="i-pedidos" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h6M9 19h3"/></symbol>
+      <symbol id="i-fabrica" viewBox="0 0 24 24"><path d="M3 21V11l5 3v-3l5 3v-3l5 3V4h3v17z"/><path d="M7 17.5h2M12 17.5h2M17 17.5h1"/></symbol>
+      <symbol id="i-calendario" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+    </defs>
+  </svg>
 
   <!-- Primera vez: PIN y nombre -->
   <main id="vista-ingreso" class="vista" hidden>
@@ -40,8 +52,8 @@
     </form>
   </main>
 
-  <!-- Pantalla principal -->
-  <main id="vista-principal" class="vista" hidden>
+  <!-- Inicio -->
+  <main id="vista-inicio" class="vista" hidden>
     <header class="barra">
       <div>
         <h1>Roquitas</h1>
@@ -50,7 +62,7 @@
       <button id="btn-actualizar" type="button" class="boton icono" aria-label="Actualizar">↻</button>
     </header>
 
-    <p id="estado" class="estado" hidden></p>
+    <p id="estado" class="estado" role="status" hidden></p>
 
     <section class="tarjetas" aria-label="Totales del mes">
       <div class="tarjeta">
@@ -74,14 +86,18 @@
       </div>
     </section>
 
+    <section id="inicio-stock" class="tarjetas" aria-label="Stock"></section>
+
     <button id="btn-anotar" type="button" class="boton principal grande">+ Anotar un movimiento</button>
+
+    <section id="inicio-pedidos" class="tarjeta resumen-pedidos" aria-label="Pedidos"></section>
 
     <section class="historial" aria-label="Historial">
       <h2>Historial</h2>
-      <div id="filtros" class="grupo tres"></div>
-      <input id="buscar" type="search" placeholder="Buscar…" aria-label="Buscar en el historial" autocomplete="off">
-      <ul id="lista"></ul>
-      <p id="lista-vacia" class="suave centro" hidden></p>
+      <div id="h-filtros" class="grupo tres filtros"></div>
+      <input id="h-buscar" type="search" placeholder="Buscar…" aria-label="Buscar en el historial" autocomplete="off">
+      <ul id="h-lista" class="lista"></ul>
+      <p id="h-vacia" class="suave centro" hidden></p>
     </section>
 
     <footer class="pie">
@@ -90,16 +106,105 @@
     </footer>
   </main>
 
-  <!-- Anotar un movimiento -->
+  <!-- Movimientos -->
+  <main id="vista-movimientos" class="vista" hidden>
+    <header class="barra">
+      <div>
+        <h1>Movimientos</h1>
+        <p id="m-mes" class="suave"></p>
+      </div>
+      <label class="boton icono selector-mes" aria-label="Elegir mes">
+        <svg class="ico" aria-hidden="true"><use href="#i-calendario"/></svg>
+        <input id="m-mes-input" type="month" aria-label="Mes">
+      </label>
+    </header>
+    <div id="m-filtros" class="grupo tres filtros"></div>
+    <input id="m-buscar" type="search" placeholder="Buscar…" aria-label="Buscar en los movimientos" autocomplete="off">
+    <ul id="m-lista" class="lista"></ul>
+    <p id="m-vacia" class="suave centro" hidden></p>
+  </main>
+
+  <!-- Stock -->
+  <main id="vista-stock" class="vista" hidden>
+    <header class="barra">
+      <div>
+        <h1>Stock</h1>
+        <p id="stock-desde" class="suave"></p>
+      </div>
+      <button id="btn-actualizar-stock" type="button" class="boton icono" aria-label="Actualizar">↻</button>
+    </header>
+    <section id="stock-tarjetas" class="tarjetas" aria-label="Stock por producto"></section>
+    <button id="btn-producir" type="button" class="boton principal grande con-icono">
+      <svg class="ico" aria-hidden="true"><use href="#i-fabrica"/></svg>
+      Registrar producción
+    </button>
+    <section class="historial" aria-label="Producción">
+      <h2>Producción</h2>
+      <ul id="prod-lista" class="lista"></ul>
+      <p id="prod-vacia" class="suave centro" hidden>Todavía no hay producción cargada.</p>
+    </section>
+  </main>
+
+  <!-- Pedidos -->
+  <main id="vista-pedidos" class="vista" hidden>
+    <header class="barra">
+      <div>
+        <h1>Pedidos</h1>
+        <p id="ped-mes" class="suave"></p>
+      </div>
+      <label class="boton icono selector-mes" aria-label="Elegir mes">
+        <svg class="ico" aria-hidden="true"><use href="#i-calendario"/></svg>
+        <input id="ped-mes-input" type="month" aria-label="Mes">
+      </label>
+    </header>
+
+    <section id="ped-resumen" class="tarjeta resumen-pedidos" aria-label="Resumen de pedidos"></section>
+
+    <h2 class="subtitulo">Pendientes</h2>
+    <ul id="ped-lista" class="lista pedidos"></ul>
+    <p id="ped-vacia" class="suave centro" hidden>No hay pedidos pendientes.</p>
+
+    <button id="btn-nuevo-pedido" type="button" class="boton principal grande">+ Registrar pedido</button>
+
+    <section id="ped-cobertura" class="tarjetas cobertura" aria-label="Stock para los pedidos pendientes"></section>
+
+    <details id="ped-entregados" class="entregados">
+      <summary id="ped-entregados-titulo">Entregados</summary>
+      <ul id="ped-entregados-lista" class="lista pedidos"></ul>
+      <p id="ped-entregados-vacia" class="suave centro" hidden></p>
+    </details>
+  </main>
+
+  <!-- Ficha de un pedido -->
+  <main id="vista-ficha" class="vista" hidden>
+    <header class="barra">
+      <button type="button" class="boton icono volver" aria-label="Volver">‹</button>
+      <h1 class="titulo-form">Pedido</h1>
+      <span class="hueco"></span>
+    </header>
+    <div id="ficha"></div>
+  </main>
+
+  <!-- Anotar un movimiento (y entregar un pedido) -->
   <main id="vista-anotar" class="vista" hidden>
     <header class="barra">
-      <button id="btn-volver" type="button" class="boton icono" aria-label="Volver">‹</button>
-      <h1 class="titulo-form">Anotar un movimiento</h1>
+      <button type="button" class="boton icono volver" aria-label="Volver">‹</button>
+      <h1 id="f-titulo" class="titulo-form">Anotar un movimiento</h1>
       <span class="hueco"></span>
     </header>
 
     <form id="form-mov" autocomplete="off" novalidate>
+      <p id="f-entrega" class="cartel" hidden></p>
+
       <div id="f-tipo" class="grupo dos tipo"></div>
+
+      <button id="btn-produccion" type="button" class="boton grande produccion">
+        <svg class="ico" aria-hidden="true"><use href="#i-fabrica"/></svg>
+        <span>
+          <strong>PRODUCCIÓN</strong>
+          <small>Registrar nuevas unidades fabricadas</small>
+        </span>
+      </button>
 
       <div class="campo">
         <span>Categoría</span>
@@ -115,7 +220,6 @@
         <label class="campo">
           <span>Cliente / canal</span>
           <input id="f-cliente" type="text" list="clientes" maxlength="120" placeholder="Feria, Instagram, kiosco…">
-          <datalist id="clientes"></datalist>
         </label>
 
         <div class="campo">
@@ -165,17 +269,110 @@
     </form>
   </main>
 
-  <!-- Confirmación para eliminar un movimiento -->
+  <!-- Registrar producción -->
+  <main id="vista-produccion" class="vista" hidden>
+    <header class="barra">
+      <button type="button" class="boton icono volver" aria-label="Volver">‹</button>
+      <h1 class="titulo-form">Registrar producción</h1>
+      <span class="hueco"></span>
+    </header>
+
+    <form id="form-prod" autocomplete="off" novalidate>
+      <div class="campo">
+        <span>Producto</span>
+        <div id="p-productos" class="grupo flexible"></div>
+      </div>
+
+      <div class="campo">
+        <span>Cantidad producida</span>
+        <div class="contador enorme">
+          <button id="p-menos" type="button" class="boton" aria-label="Una menos">−</button>
+          <input id="p-cantidad" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" aria-label="Cantidad producida">
+          <button id="p-mas" type="button" class="boton" aria-label="Una más">+</button>
+        </div>
+        <p class="unidad">Unidades</p>
+      </div>
+
+      <label class="campo">
+        <span>Fecha de producción</span>
+        <input id="p-fecha" type="date" required>
+      </label>
+
+      <p id="p-error" class="error" role="alert"></p>
+      <button type="submit" class="boton principal grande">Guardar producción</button>
+    </form>
+  </main>
+
+  <!-- Registrar o editar un pedido -->
+  <main id="vista-pedido" class="vista" hidden>
+    <header class="barra">
+      <button type="button" class="boton icono volver" aria-label="Volver">‹</button>
+      <h1 id="o-titulo" class="titulo-form">Registrar pedido</h1>
+      <span class="hueco"></span>
+    </header>
+
+    <form id="form-ped" autocomplete="off" novalidate>
+      <label class="campo">
+        <span>Cliente</span>
+        <input id="o-cliente" type="text" list="clientes" maxlength="80" placeholder="Kiosco, nombre…">
+      </label>
+
+      <div class="campo">
+        <span>Producto</span>
+        <div id="o-productos" class="grupo flexible"></div>
+      </div>
+
+      <div class="campo">
+        <span>Cantidad de bolsas</span>
+        <div class="contador">
+          <button id="o-menos" type="button" class="boton" aria-label="Una menos">−</button>
+          <input id="o-cantidad" type="text" inputmode="numeric" pattern="[0-9]*" aria-label="Cantidad de bolsas">
+          <button id="o-mas" type="button" class="boton" aria-label="Una más">+</button>
+        </div>
+      </div>
+
+      <label class="campo">
+        <span>Fecha de entrega</span>
+        <input id="o-fecha" type="date" required>
+      </label>
+
+      <div class="campo">
+        <span>Canal (para el precio al entregar)</span>
+        <div id="o-canal" class="grupo dos"></div>
+      </div>
+
+      <label class="campo">
+        <span>Nota</span>
+        <input id="o-nota" type="text" maxlength="200" placeholder="Opcional">
+      </label>
+
+      <p id="o-error" class="error" role="alert"></p>
+      <button id="o-guardar" type="submit" class="boton principal grande">Guardar pedido</button>
+    </form>
+  </main>
+
+  <datalist id="clientes"></datalist>
+
+  <!-- Barra de abajo -->
+  <nav id="barra-tabs" class="tabs" aria-label="Secciones" hidden>
+    <button type="button" data-tab="inicio"><svg class="ico" aria-hidden="true"><use href="#i-inicio"/></svg><span>Inicio</span></button>
+    <button type="button" data-tab="movimientos"><svg class="ico" aria-hidden="true"><use href="#i-movimientos"/></svg><span>Movimientos</span></button>
+    <button type="button" data-tab="stock"><svg class="ico" aria-hidden="true"><use href="#i-stock"/></svg><span>Stock</span></button>
+    <button type="button" data-tab="pedidos"><svg class="ico" aria-hidden="true"><use href="#i-pedidos"/></svg><span>Pedidos</span></button>
+  </nav>
+
+  <!-- Confirmación (eliminar, o guardar un pedido que queda entregado) -->
   <div id="confirmar" class="capa" hidden>
     <div class="dialogo" role="alertdialog" aria-modal="true" aria-labelledby="confirmar-titulo">
       <h2 id="confirmar-titulo">¿Eliminar este movimiento?</h2>
-      <div class="resumen">
+      <div id="confirmar-resumen" class="resumen">
         <div>
           <div id="confirmar-detalle" class="titulo"></div>
           <div id="confirmar-datos" class="datos"></div>
         </div>
         <div id="confirmar-monto" class="monto"></div>
       </div>
+      <p id="confirmar-texto" class="confirmar-texto" hidden></p>
       <div class="grupo dos">
         <button id="confirmar-no" type="button" class="boton">Cancelar</button>
         <button id="confirmar-si" type="button" class="boton peligro">Eliminar</button>

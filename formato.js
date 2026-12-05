@@ -99,6 +99,56 @@ export function nombreMes(mes) {
   return `${MESES[m - 1]} ${a}`;
 }
 
+/** "2026-11-13" + n días → "AAAA-MM-DD" */
+export function sumarDias(fecha, n) {
+  const [a, m, d] = fecha.split('-').map(Number);
+  const x = new Date(a, m - 1, d + n);
+  return `${x.getFullYear()}-${dos(x.getMonth() + 1)}-${dos(x.getDate())}`;
+}
+
+/** "2026-12" → "Diciembre" (con el año si no es el actual: "Diciembre 2025") */
+export function tituloMes(mes) {
+  const [a, m] = mes.split('-').map(Number);
+  const nombre = MESES[m - 1].charAt(0).toUpperCase() + MESES[m - 1].slice(1);
+  return a === new Date().getFullYear() ? nombre : `${nombre} ${a}`;
+}
+
+/** "2026-12-05" → "05/12/2026" */
+export function fechaLarga(fecha) {
+  const [a, m, d] = fecha.split('-');
+  return `${d}/${m}/${a}`;
+}
+
+/** Fecha de entrega: "Hoy", "Mañana", "Ayer" o "08/12" (con el año si no es el actual). */
+export function fechaEntrega(fecha) {
+  if (!fecha) return 'Sin fecha';
+  const h = hoy();
+  if (fecha === h) return 'Hoy';
+  if (fecha === sumarDias(h, 1)) return 'Mañana';
+  if (fecha === sumarDias(h, -1)) return 'Ayer';
+  const [a, m, d] = fecha.split('-');
+  return Number(a) === new Date().getFullYear() ? `${d}/${m}` : `${d}/${m}/${a}`;
+}
+
+/** Momento guardado (ISO) → "de las 14:32" si es de hoy, o "del 04/12 a las 14:32". */
+export function deLas(iso) {
+  const x = new Date(iso);
+  if (isNaN(x.getTime())) return '';
+  const horaTexto = `${dos(x.getHours())}:${dos(x.getMinutes())}`;
+  const dia = `${x.getFullYear()}-${dos(x.getMonth() + 1)}-${dos(x.getDate())}`;
+  return dia === hoy() ? `de las ${horaTexto}` : `del ${dos(x.getDate())}/${dos(x.getMonth() + 1)} a las ${horaTexto}`;
+}
+
+/** 1 → "1 bolsa", 20 → "20 bolsas" */
+export function bolsas(n) {
+  return `${n} ${Math.abs(n) === 1 ? 'bolsa' : 'bolsas'}`;
+}
+
+/** 0.995 → "99%" (hacia abajo: 199 de 200 no es 100%) */
+export function porcentaje(fraccion) {
+  return `${Math.floor((Number(fraccion) || 0) * 100 + 1e-9)}%`;
+}
+
 /** "2026-11-13" → "Hoy", "Ayer" o "13/11/2026" */
 export function fechaCorta(fecha) {
   if (fecha === hoy()) return 'Hoy';

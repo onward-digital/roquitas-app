@@ -42,6 +42,14 @@ async function llamar(pin, accion, datos) {
   return json;
 }
 
+export const listar = (pin, mes, limite = 500) => llamar(pin, 'listar', { mes, limite });
+
 export const agregar = (pin, movimiento) => llamar(pin, 'agregar', { movimiento });
-export const listar = (pin, mes, limite = 200) => llamar(pin, 'listar', { mes, limite });
 export const borrar = (pin, id, borradoPor) => llamar(pin, 'borrar', { id, borradoPor });
+
+export const agregarProduccion = (pin, produccion) => llamar(pin, 'agregarProduccion', { produccion });
+export const borrarProduccion = (pin, id, borradoPor) => llamar(pin, 'borrarProduccion', { id, borradoPor });
+
+export const agregarPedido = (pin, pedido) => llamar(pin, 'agregarPedido', { pedido });
+export const editarPedido = (pin, pedido) => llamar(pin, 'editarPedido', { pedido });
+export const borrarPedido = (pin, id, borradoPor) => llamar(pin, 'borrarPedido', { id, borradoPor });

@@ -3,7 +3,7 @@
 //
 // Al cambiar cualquier archivo de la app, subí este número (y VERSION en app.js)
 // para que los celulares tomen la versión nueva.
-const CACHE = 'roquitas-v5';
+const CACHE = 'roquitas-v6';
 
 const ARCHIVOS = [
   './',
@@ -12,6 +12,8 @@ const ARCHIVOS = [
   'app.js',
   'api.js',
   'cola.js',
+  'calculos.js',
+  'deslizar.js',
   'formato.js',
   'config.js',
   'manifest.webmanifest',
